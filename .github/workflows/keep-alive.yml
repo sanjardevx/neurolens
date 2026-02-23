@@ -1,0 +1,23 @@
+name: Keep alive
+
+# Free Supabase projects pause after 7 days without activity, and then the API can't start.
+# A tiny database query twice a week keeps the project awake. A failed run means it's paused: restore it in Supabase.
+on:
+  schedule:
+    - cron: "17 3 * * 1,4"  # Mon and Thu, 03:17 UTC
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Query the database through the Supabase REST API
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          code=$(curl -sS -o /dev/null -w "%{http_code}" --max-time 30 \
+            -H "apikey: $SUPABASE_KEY" "$SUPABASE_URL/rest/v1/cases?select=id&limit=1" || true)
+          echo "HTTP $code"
+          # Any answer from the database counts as activity (row-level security may return an empty list or 401)
+          [ "$code" != "000" ] && [ "$code" -lt 500 ]
